@@ -10,7 +10,7 @@ import { AskAiCard } from '../components/AskAiCard';
 import { BackLink } from '../components/BackLink';
 import { Comment, CommentList } from '../components/CommentList';
 import { ErrorBox } from '../components/ErrorBox';
-import { RiChat3Line, RiErrorWarningLine, RiTimeLine } from '@remixicon/react';
+import { RiChat3Line, RiCloseLine, RiErrorWarningLine, RiImageAddLine, RiTimeLine } from '@remixicon/react';
 import {
   CATEGORY_LABELS,
   PriorityBadge,
@@ -39,16 +39,20 @@ export type Ticket = {
   needsReview?: boolean;
 };
 
+const MAX_IMAGES = 5; // pictures per comment
+
 export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () => void }) {
   const { id } = useParams(); // the ticket id from the address /tickets/:id
   const queryClient = useQueryClient();
 
   const [body, setBody] = useState('');
   const [isInternal, setIsInternal] = useState(false);
+  const [images, setImages] = useState<File[]>([]); // the pictures to send with the comment (up to 5)
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [updateError, setUpdateError] = useState('');
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const isStaff = user.role !== 'customer';
 
@@ -109,13 +113,19 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
     setError('');
     setSending(true); // stops a double click from posting the comment twice
 
+    // A form (not JSON), because it can carry a picture file
+    const form = new FormData();
+    form.append('body', body);
+    form.append('visibility', isInternal ? 'internal' : 'public');
+    for (const image of images) {
+      form.append('images', image);
+    }
+
     try {
-      await api(`/tickets/${id}/comments`, {
-        method: 'POST',
-        body: JSON.stringify({ body, visibility: isInternal ? 'internal' : 'public' }),
-      });
+      await api(`/tickets/${id}/comments`, { method: 'POST', body: form });
       setBody('');
       setIsInternal(false);
+      setImages([]);
       summarize.reset(); // the summary is old now, so hide it
       queryClient.invalidateQueries({ queryKey: ['comments', id] }); // load the comments again
     } catch (err) {
@@ -123,6 +133,25 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
     }
 
     setSending(false);
+  }
+
+  // Add the chosen pictures to the list, but never more than 5
+  function addImages(files: FileList | null) {
+    const chosen = Array.from(files || []);
+    const all = [...images, ...chosen];
+    if (all.length > MAX_IMAGES) {
+      setError(`You can add up to ${MAX_IMAGES} pictures`);
+    }
+    setImages(all.slice(0, MAX_IMAGES));
+
+    // Clear the file box, so the same file can be chosen again
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
+  }
+
+  function removeImage(index: number) {
+    setImages(images.filter((_, i) => i !== index));
   }
 
   // "Use this reply" puts the draft in the comment box and jumps to it.
@@ -267,6 +296,41 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
                   className="w-full resize-y rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[13px] leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-500 hover:border-zinc-400 focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
                 />
 
+                {/* Up to 5 pictures (JPG, PNG, GIF or WEBP, up to 5 MB each) */}
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+                  {images.length < MAX_IMAGES && (
+                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 font-medium text-zinc-700 hover:bg-stone-50">
+                      <RiImageAddLine className="size-4" />
+                      Add pictures
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/gif,image/webp"
+                        onChange={(event) => addImages(event.target.files)}
+                        className="sr-only"
+                      />
+                    </label>
+                  )}
+                  {images.map((image, index) => (
+                    <span
+                      key={index}
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 bg-white pl-2.5 pr-1 text-zinc-600"
+                    >
+                      {image.name}
+                      <button
+                        type="button"
+                        onClick={() => removeImage(index)}
+                        aria-label={`Remove ${image.name}`}
+                        className="rounded p-0.5 text-zinc-500 hover:bg-stone-100 hover:text-zinc-900"
+                      >
+                        <RiCloseLine className="size-4" />
+                      </button>
+                    </span>
+                  ))}
+                  <span className="text-zinc-500">{images.length} / {MAX_IMAGES}</span>
+                </div>
+
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   {isStaff ? (
                     <label className="inline-flex cursor-pointer items-start gap-2 text-[12px] text-zinc-600">
@@ -287,7 +351,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
 
                   <button
                     type="submit"
-                    disabled={!body.trim() || sending}
+                    disabled={(!body.trim() && images.length === 0) || sending}
                     className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-medium text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <RiChat3Line className="size-4" />

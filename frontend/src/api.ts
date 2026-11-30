@@ -11,13 +11,14 @@ export function getLoginToken() {
 }
 
 function send(path: string, options: RequestInit) {
-  return fetch('/api' + path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${loginToken}`,
-    },
-  });
+  const headers: Record<string, string> = { Authorization: `Bearer ${loginToken}` };
+
+  // A form with a file (FormData) sets its own Content-Type, so only add it for JSON
+  if (!(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  return fetch('/api' + path, { ...options, headers });
 }
 
 // Sends a request with the login token.

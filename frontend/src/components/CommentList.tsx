@@ -5,6 +5,7 @@ export type Comment = {
   id: string;
   body: string;
   visibility: string;
+  imageUrls: string[]; // pictures on Cloudinary (0 to 5)
   createdAt: string;
   author: { name: string; role: string };
 };
@@ -89,9 +90,26 @@ export function CommentList({ comments, isLoading, error, isStaff }: CommentList
                   )}
                 </div>
 
-                <p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-700">
-                  {comment.body}
-                </p>
+                {comment.body && (
+                  <p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-700">
+                    {comment.body}
+                  </p>
+                )}
+
+                {/* Click a picture to open it full size in a new tab */}
+                {comment.imageUrls.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {comment.imageUrls.map((url, index) => (
+                      <a key={url} href={url} target="_blank" rel="noreferrer">
+                        <img
+                          src={url}
+                          alt={`Picture ${index + 1} from ${comment.author.name}`}
+                          className="size-28 rounded-lg border border-zinc-200 object-cover"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </li>

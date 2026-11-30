@@ -26,6 +26,11 @@ export const Comment = sequelize.define(
       type: DataTypes.ENUM('public', 'internal'),
       defaultValue: 'public',
     },
+    imageUrls: {
+      type: DataTypes.ARRAY(DataTypes.STRING), // the pictures on Cloudinary (0 to 5)
+      allowNull: false,
+      defaultValue: [],
+    },
   },
   {
     tableName: 'comments',
