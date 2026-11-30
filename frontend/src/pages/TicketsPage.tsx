@@ -60,8 +60,9 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
   const [category, setCategory] = useState('');
   const [searchText, setSearchText] = useState(''); // what is typed in the box
   const [search, setSearch] = useState(''); // what we actually search for
+  // Which tickets: 'all', 'mine' (assigned to me) or 'archived'.
   // Agents start with only their own tickets. Admins start with all tickets.
-  const [onlyMine, setOnlyMine] = useState(user.role === 'agent');
+  const [scope, setScope] = useState(user.role === 'agent' ? 'mine' : 'all');
 
   // Wait until the user stops typing before asking the server.
   useEffect(() => {
@@ -75,7 +76,8 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
 
   // Build the address, for example: /tickets?page=1&status=open
   const params = new URLSearchParams({ page: String(page) });
-  if (onlyMine) params.set('assigneeId', user.id);
+  if (scope === 'mine') params.set('assigneeId', user.id);
+  if (scope === 'archived') params.set('archived', 'true');
   if (status) params.set('status', status);
   if (priority) params.set('priority', priority);
   if (category) params.set('category', category);
@@ -86,7 +88,7 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
 
   // Load the tickets. It loads again by itself when the page or a filter changes.
   const { data, isLoading, isFetching, error, refetch } = useQuery({
-    queryKey: ['tickets', page, onlyMine, status, priority, category, search],
+    queryKey: ['tickets', page, scope, status, priority, category, search],
     queryFn: () => api(`/tickets?${params}`),
     placeholderData: keepPreviousData,
   });
@@ -103,9 +105,9 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
     setPage(1);
   }
 
-  // "All tickets" or "Assigned to me"
-  function changeScope(mine: boolean) {
-    setOnlyMine(mine);
+  // "All tickets", "Assigned to me" or "Archived"
+  function changeScope(newScope: string) {
+    setScope(newScope);
     setPage(1);
   }
 
@@ -179,19 +181,27 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
               >
                 <button
                   type="button"
-                  aria-pressed={!onlyMine}
-                  onClick={() => changeScope(false)}
-                  className={scopeButtonClasses(!onlyMine)}
+                  aria-pressed={scope === 'all'}
+                  onClick={() => changeScope('all')}
+                  className={scopeButtonClasses(scope === 'all')}
                 >
                   All tickets
                 </button>
                 <button
                   type="button"
-                  aria-pressed={onlyMine}
-                  onClick={() => changeScope(true)}
-                  className={scopeButtonClasses(onlyMine)}
+                  aria-pressed={scope === 'mine'}
+                  onClick={() => changeScope('mine')}
+                  className={scopeButtonClasses(scope === 'mine')}
                 >
                   Assigned to me
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={scope === 'archived'}
+                  onClick={() => changeScope('archived')}
+                  className={scopeButtonClasses(scope === 'archived')}
+                >
+                  Archived
                 </button>
               </div>
             )}

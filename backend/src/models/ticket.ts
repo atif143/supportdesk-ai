@@ -54,5 +54,9 @@ export const Ticket = sequelize.define(
   {
     tableName: 'tickets',
     underscored: true,
+    // Soft delete ("archive"): ticket.destroy() only fills archived_at, and normal
+    // searches skip archived tickets. ticket.restore() empties archived_at again.
+    paranoid: true,
+    deletedAt: 'archivedAt',
   },
 );

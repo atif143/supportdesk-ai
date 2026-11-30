@@ -6,7 +6,7 @@ import { ErrorBox } from './ErrorBox';
 
 type Activity = {
   id: string;
-  action: string; // created, changed, assigned, commented, internal_note, ai_sorted, ai_unsure
+  action: string; // created, changed, assigned, commented, internal_note, archived, restored, ai_sorted, ai_unsure
   field: string | null;
   oldValue: string | null;
   newValue: string | null;
@@ -37,6 +37,22 @@ function withPictures(count: string | null) {
 function describe(row: Activity) {
   if (row.action === 'created') {
     return 'created this ticket';
+  }
+  if (row.action === 'changed' && row.field === 'description') {
+    return 'edited the description';
+  }
+  if (row.action === 'changed' && row.field === 'title') {
+    return (
+      <>
+        renamed the ticket from <b>{row.oldValue}</b> to <b>{row.newValue}</b>
+      </>
+    );
+  }
+  if (row.action === 'archived') {
+    return 'archived this ticket';
+  }
+  if (row.action === 'restored') {
+    return 'restored this ticket';
   }
   if (row.action === 'changed' && row.field) {
     return (

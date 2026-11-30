@@ -68,6 +68,11 @@ commentsRouter.post('/:id/comments', requireLogin, readImages, async (req, res) 
     return;
   }
 
+  if (ticket.get('archivedAt')) {
+    res.status(400).json({ error: 'This ticket is archived. Restore it first.' });
+    return;
+  }
+
   const { visibility } = req.body;
   const body = req.body.body || '';
   const images = (req.files as Express.Multer.File[]) || [];

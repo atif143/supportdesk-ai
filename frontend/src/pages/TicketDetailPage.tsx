@@ -10,8 +10,18 @@ import { AppLayout } from '../components/AppLayout';
 import { AskAiCard } from '../components/AskAiCard';
 import { BackLink } from '../components/BackLink';
 import { Comment, CommentList } from '../components/CommentList';
+import { EditTicketCard } from '../components/EditTicketCard';
 import { ErrorBox } from '../components/ErrorBox';
-import { RiChat3Line, RiCloseLine, RiErrorWarningLine, RiImageAddLine, RiTimeLine } from '@remixicon/react';
+import {
+  RiArchiveLine,
+  RiChat3Line,
+  RiCloseLine,
+  RiEditLine,
+  RiErrorWarningLine,
+  RiImageAddLine,
+  RiInboxUnarchiveLine,
+  RiTimeLine,
+} from '@remixicon/react';
 import {
   CATEGORY_LABELS,
   PriorityBadge,
@@ -22,7 +32,7 @@ import {
 import { TicketDetailsCard } from '../components/TicketDetailsCard';
 import { TicketPropertiesCard } from '../components/TicketPropertiesCard';
 import { useTicketUpdates } from '../socket';
-import { cardClasses, cardHeaderClasses, formatDateTime } from '../utils';
+import { cardClasses, cardHeaderClasses, formatDateTime, secondaryButtonClasses } from '../utils';
 
 export type Ticket = {
   id: string;
@@ -38,6 +48,7 @@ export type Ticket = {
   aiPriority?: string;
   aiReason?: string;
   needsReview?: boolean;
+  archivedAt?: string | null; // filled when the ticket is archived (soft deleted)
 };
 
 const MAX_IMAGES = 5; // pictures per comment
@@ -52,6 +63,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [updateError, setUpdateError] = useState('');
+  const [editing, setEditing] = useState(false); // the "Edit ticket" form is open
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -103,6 +115,21 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
     },
   });
+
+  // Archive (soft delete) or restore the ticket (agents and admins)
+  const archive = useMutation({
+    mutationFn: (action: 'archive' | 'restore') => api(`/tickets/${id}/${action}`, { method: 'POST' }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['ticket', id] });
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+    },
+  });
+
+  function handleArchive() {
+    if (window.confirm('Archive this ticket? It will be hidden from the ticket list. You can restore it later.')) {
+      archive.mutate('archive');
+    }
+  }
 
   // Ask the AI for a summary and a draft reply (agents and admins)
   const summarize = useMutation({
@@ -201,6 +228,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
 
   const ticket = ticketQuery.data as Ticket;
   const comments: Comment[] = commentsQuery.data || [];
+  const archived = Boolean(ticket.archivedAt);
 
   // The hint inside the comment box
   let placeholder = 'Write a message to the support team…';
@@ -224,9 +252,34 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
             {ticket.needsReview && <ReviewBadge />}
           </div>
 
-          <h1 className="mt-2.5 text-xl font-semibold tracking-[-0.02em] text-zinc-900 sm:text-2xl">
-            {ticket.title}
-          </h1>
+          <div className="mt-2.5 flex flex-wrap items-start justify-between gap-3">
+            <h1 className="min-w-0 text-xl font-semibold tracking-[-0.02em] text-zinc-900 sm:text-2xl">
+              {ticket.title}
+            </h1>
+
+            {/* Edit (the customer who made it, agents, admins) and archive (agents, admins) */}
+            {!archived && (
+              <div className="flex shrink-0 gap-2">
+                {!editing && (
+                  <button type="button" onClick={() => setEditing(true)} className={secondaryButtonClasses}>
+                    <RiEditLine className="size-4" />
+                    Edit
+                  </button>
+                )}
+                {isStaff && (
+                  <button
+                    type="button"
+                    onClick={handleArchive}
+                    disabled={archive.isPending}
+                    className={`${secondaryButtonClasses} disabled:opacity-60`}
+                  >
+                    <RiArchiveLine className="size-4" />
+                    Archive
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-zinc-500">
             <span className="inline-flex items-center gap-1.5">
@@ -238,21 +291,46 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
           </p>
         </header>
 
+        {archive.error && <ErrorBox message={archive.error.message} className="mt-4" />}
+
+        {/* An archived ticket is read-only until someone restores it */}
+        {archived && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-[13px] text-amber-900">
+              This ticket was archived on {formatDateTime(ticket.archivedAt as string)}. It is hidden
+              from the ticket list and cannot be changed.
+            </p>
+            <button
+              type="button"
+              onClick={() => archive.mutate('restore')}
+              disabled={archive.isPending}
+              className={`${secondaryButtonClasses} disabled:opacity-60`}
+            >
+              <RiInboxUnarchiveLine className="size-4" />
+              Restore
+            </button>
+          </div>
+        )}
+
         <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           <div className="min-w-0 space-y-5">
-            {/* The original request */}
-            <section aria-labelledby="description-heading" className={cardClasses}>
-              <div className={cardHeaderClasses}>
-                <h2 id="description-heading" className="text-[13.5px] font-semibold text-zinc-900">
-                  Description
-                </h2>
-              </div>
-              <div className="px-5 py-4 sm:py-5">
-                <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-zinc-700">
-                  {ticket.description}
-                </p>
-              </div>
-            </section>
+            {/* The original request, or the form to edit it */}
+            {editing ? (
+              <EditTicketCard ticket={ticket} onClose={() => setEditing(false)} />
+            ) : (
+              <section aria-labelledby="description-heading" className={cardClasses}>
+                <div className={cardHeaderClasses}>
+                  <h2 id="description-heading" className="text-[13.5px] font-semibold text-zinc-900">
+                    Description
+                  </h2>
+                </div>
+                <div className="px-5 py-4 sm:py-5">
+                  <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-zinc-700">
+                    {ticket.description}
+                  </p>
+                </div>
+              </section>
+            )}
 
             {/* The back-and-forth between the customer and the team */}
             <section aria-labelledby="conversation-heading" className={cardClasses}>
@@ -278,88 +356,90 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
                 isStaff={isStaff}
               />
 
-              <form
-                onSubmit={handleAddComment}
-                className="border-t border-zinc-100 bg-stone-50/60 px-5 py-4"
-              >
-                {error && <ErrorBox message={error} className="mb-3" />}
-
-                <label htmlFor="comment-body" className="sr-only">
-                  {isInternal ? 'Internal note' : 'Comment'}
-                </label>
-                <textarea
-                  id="comment-body"
-                  ref={composerRef}
-                  value={body}
-                  onChange={(event) => setBody(event.target.value)}
-                  rows={4}
-                  placeholder={placeholder}
-                  className="w-full resize-y rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[13px] leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-500 hover:border-zinc-400 focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-                />
-
-                {/* Up to 5 pictures (JPG, PNG, GIF or WEBP, up to 5 MB each) */}
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
-                  {images.length < MAX_IMAGES && (
-                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 font-medium text-zinc-700 hover:bg-stone-50">
-                      <RiImageAddLine className="size-4" />
-                      Add pictures
-                      <input
-                        ref={imageInputRef}
-                        type="file"
-                        multiple
-                        accept="image/jpeg,image/png,image/gif,image/webp"
-                        onChange={(event) => addImages(event.target.files)}
-                        className="sr-only"
-                      />
-                    </label>
-                  )}
-                  {images.map((image, index) => (
-                    <span
-                      key={index}
-                      className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 bg-white pl-2.5 pr-1 text-zinc-600"
-                    >
-                      {image.name}
-                      <button
-                        type="button"
-                        onClick={() => removeImage(index)}
-                        aria-label={`Remove ${image.name}`}
-                        className="rounded p-0.5 text-zinc-500 hover:bg-stone-100 hover:text-zinc-900"
+              {!archived && (
+                <form
+                  onSubmit={handleAddComment}
+                  className="border-t border-zinc-100 bg-stone-50/60 px-5 py-4"
+                >
+                  {error && <ErrorBox message={error} className="mb-3" />}
+  
+                  <label htmlFor="comment-body" className="sr-only">
+                    {isInternal ? 'Internal note' : 'Comment'}
+                  </label>
+                  <textarea
+                    id="comment-body"
+                    ref={composerRef}
+                    value={body}
+                    onChange={(event) => setBody(event.target.value)}
+                    rows={4}
+                    placeholder={placeholder}
+                    className="w-full resize-y rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-[13px] leading-relaxed text-zinc-900 outline-none placeholder:text-zinc-500 hover:border-zinc-400 focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+                  />
+  
+                  {/* Up to 5 pictures (JPG, PNG, GIF or WEBP, up to 5 MB each) */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+                    {images.length < MAX_IMAGES && (
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 font-medium text-zinc-700 hover:bg-stone-50">
+                        <RiImageAddLine className="size-4" />
+                        Add pictures
+                        <input
+                          ref={imageInputRef}
+                          type="file"
+                          multiple
+                          accept="image/jpeg,image/png,image/gif,image/webp"
+                          onChange={(event) => addImages(event.target.files)}
+                          className="sr-only"
+                        />
+                      </label>
+                    )}
+                    {images.map((image, index) => (
+                      <span
+                        key={index}
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-zinc-200 bg-white pl-2.5 pr-1 text-zinc-600"
                       >
-                        <RiCloseLine className="size-4" />
-                      </button>
-                    </span>
-                  ))}
-                  <span className="text-zinc-500">{images.length} / {MAX_IMAGES}</span>
-                </div>
-
-                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  {isStaff ? (
-                    <label className="inline-flex cursor-pointer items-start gap-2 text-[12px] text-zinc-600">
-                      <input
-                        type="checkbox"
-                        checked={isInternal}
-                        onChange={(event) => setIsInternal(event.target.checked)}
-                        className="mt-0.5 size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
-                      />
-                      <span>
-                        Internal note
-                        <span className="text-zinc-500"> — hidden from the customer</span>
+                        {image.name}
+                        <button
+                          type="button"
+                          onClick={() => removeImage(index)}
+                          aria-label={`Remove ${image.name}`}
+                          className="rounded p-0.5 text-zinc-500 hover:bg-stone-100 hover:text-zinc-900"
+                        >
+                          <RiCloseLine className="size-4" />
+                        </button>
                       </span>
-                    </label>
-                  ) : (
-                    <p className="text-[12px] text-zinc-500">Your reply is visible to the team.</p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={(!body.trim() && images.length === 0) || sending}
-                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-medium text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <RiChat3Line className="size-4" />
-                    {sending ? 'Sending…' : 'Add comment'}
-                  </button>
-                </div>
-              </form>
+                    ))}
+                    <span className="text-zinc-500">{images.length} / {MAX_IMAGES}</span>
+                  </div>
+  
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    {isStaff ? (
+                      <label className="inline-flex cursor-pointer items-start gap-2 text-[12px] text-zinc-600">
+                        <input
+                          type="checkbox"
+                          checked={isInternal}
+                          onChange={(event) => setIsInternal(event.target.checked)}
+                          className="mt-0.5 size-4 rounded border-zinc-300 accent-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+                        />
+                        <span>
+                          Internal note
+                          <span className="text-zinc-500"> — hidden from the customer</span>
+                        </span>
+                      </label>
+                    ) : (
+                      <p className="text-[12px] text-zinc-500">Your reply is visible to the team.</p>
+                    )}
+  
+                    <button
+                      type="submit"
+                      disabled={(!body.trim() && images.length === 0) || sending}
+                      className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3.5 text-[13px] font-medium text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <RiChat3Line className="size-4" />
+                      {sending ? 'Sending…' : 'Add comment'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
 
             {/* Everything that happened on this ticket */}
@@ -368,7 +448,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
 
           {/* The sidebar: facts about the ticket, plus AI help for the team */}
           <aside className="min-w-0 space-y-5">
-            {isStaff ? (
+            {isStaff && !archived ? (
               <>
                 <TicketPropertiesCard
                   ticket={ticket}

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { Op } from 'sequelize';
+import { TicketSummary } from '../models/ticketSummary';
 import { requireLogin } from '../middleware/requireLogin';
 import { requireRole } from '../middleware/requireRole';
 import { Ticket } from '../models/ticket';
@@ -116,8 +117,15 @@ ticketsRouter.get('/', requireLogin, async (req, res) => {
     hiddenFields = AI_FIELDS;
   }
 
+  // Agents and admins can ask for the archived tickets: /api/tickets?archived=true
+  const showArchived = role !== 'customer' && query.archived === 'true';
+  if (showArchived) {
+    filter.archivedAt = { [Op.ne]: null };
+  }
+
   const { rows, count } = await Ticket.findAndCountAll({
     where: filter,
+    paranoid: !showArchived, // paranoid: false = archived tickets are not skipped
     attributes: { exclude: hiddenFields },
     order: [[sortField, sortDirection]],
     limit: TICKETS_PER_PAGE,
@@ -147,6 +155,101 @@ ticketsRouter.get('/:id', requireLogin, async (req, res) => {
   }
 
   res.json(data);
+});
+
+// PATCH /api/tickets/:id/details  -> edit the title and description
+// The customer who made the ticket can edit it, and so can agents and admins.
+ticketsRouter.patch('/:id/details', requireLogin, async (req, res) => {
+  const { userId, role } = res.locals.user;
+  const ticket = await findTicketForUser(req.params.id as string, userId, role);
+
+  if (!ticket) {
+    res.status(404).json({ error: 'Ticket not found' });
+    return;
+  }
+  if (ticket.get('archivedAt')) {
+    res.status(400).json({ error: 'This ticket is archived. Restore it first.' });
+    return;
+  }
+
+  const title = (req.body.title || '').trim();
+  const description = (req.body.description || '').trim();
+  if (!title || !description) {
+    res.status(400).json({ error: 'Title and description are required' });
+    return;
+  }
+
+  const oldTitle = ticket.get('title') as string;
+  const oldDescription = ticket.get('description') as string;
+  ticket.set({ title, description });
+  await ticket.save();
+
+  // Activity log. The description can be long, so we only say that it changed.
+  const ticketId = ticket.get('id');
+  if (title !== oldTitle) {
+    await TicketActivity.create({
+      ticketId,
+      userId,
+      action: 'changed',
+      field: 'title',
+      oldValue: oldTitle,
+      newValue: title,
+    });
+  }
+  if (description !== oldDescription) {
+    await TicketActivity.create({ ticketId, userId, action: 'changed', field: 'description' });
+    // The saved AI summary was made from the old description
+    await TicketSummary.destroy({ where: { ticketId } });
+  }
+
+  res.json(ticket);
+
+  sendTicketChanged(ticketId as string);
+  sendTicketListChanged(ticket.get('requesterId') as string);
+});
+
+// POST /api/tickets/:id/archive  -> soft delete: hide the ticket, keep all its data (agents and admins)
+ticketsRouter.post('/:id/archive', requireLogin, requireRole(['agent', 'admin']), async (req, res) => {
+  const ticket = await Ticket.findByPk(req.params.id as string); // archived ones are not found
+
+  if (!ticket) {
+    res.status(404).json({ error: 'Ticket not found or already archived' });
+    return;
+  }
+
+  await ticket.destroy(); // paranoid model: this only fills archived_at
+  await TicketActivity.create({
+    ticketId: ticket.get('id'),
+    userId: res.locals.user.userId,
+    action: 'archived',
+  });
+
+  res.json(ticket);
+
+  sendTicketChanged(ticket.get('id') as string);
+  sendTicketListChanged(ticket.get('requesterId') as string);
+});
+
+// POST /api/tickets/:id/restore  -> bring an archived ticket back (agents and admins)
+ticketsRouter.post('/:id/restore', requireLogin, requireRole(['agent', 'admin']), async (req, res) => {
+  const ticket = await Ticket.findByPk(req.params.id as string, { paranoid: false });
+
+  if (!ticket || !ticket.get('archivedAt')) {
+    res.status(404).json({ error: 'Archived ticket not found' });
+    return;
+  }
+
+  await ticket.restore(); // empties archived_at
+  await TicketActivity.create({
+    ticketId: ticket.get('id'),
+    userId: res.locals.user.userId,
+    action: 'restored',
+  });
+
+  res.json(ticket);
+
+  sendTicketChanged(ticket.get('id') as string);
+  sendTicketListChanged(ticket.get('requesterId') as string);
 });
 
 // The name of a user for the activity log (empty = nobody)

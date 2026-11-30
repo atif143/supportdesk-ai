@@ -109,7 +109,8 @@ usersRouter.delete('/:id', requireLogin, requireRole(['admin']), async (req, res
   }
 
   const userId = user.get('id') as string;
-  const tickets = await Ticket.count({ where: { requesterId: userId } });
+  // paranoid: false = count archived tickets too
+  const tickets = await Ticket.count({ where: { requesterId: userId }, paranoid: false });
   const comments = await Comment.count({ where: { authorId: userId } });
   if (tickets > 0 || comments > 0) {
     res.status(409).json({
@@ -119,7 +120,10 @@ usersRouter.delete('/:id', requireLogin, requireRole(['admin']), async (req, res
   }
 
   await sequelize.transaction(async (transaction) => {
-    await Ticket.update({ assigneeId: null }, { where: { assigneeId: userId }, transaction });
+    await Ticket.update(
+      { assigneeId: null },
+      { where: { assigneeId: userId }, paranoid: false, transaction }, // archived tickets too
+    );
     await user.destroy({ transaction });
   });
 
