@@ -6,6 +6,7 @@ import { User } from '../App';
 import { AppLayout } from '../components/AppLayout';
 import { BackLink } from '../components/BackLink';
 import { ErrorBox } from '../components/ErrorBox';
+import { ImagePicker, MAX_IMAGES } from '../components/ImagePicker';
 import { primaryButtonClasses } from '../utils';
 
 type FieldErrors = {
@@ -30,6 +31,7 @@ function controlClasses(hasError: boolean) {
 export function NewTicketPage({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [images, setImages] = useState<File[]>([]); // up to 5 pictures, for example screenshots
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -63,10 +65,15 @@ export function NewTicketPage({ user, onLogout }: { user: User; onLogout: () => 
     setSending(true);
 
     try {
-      const ticket = await api('/tickets', {
-        method: 'POST',
-        body: JSON.stringify({ title: trimmedTitle, description: trimmedDescription }),
-      });
+      // A form (not JSON), because it can carry picture files
+      const form = new FormData();
+      form.append('title', trimmedTitle);
+      form.append('description', trimmedDescription);
+      for (const image of images) {
+        form.append('images', image);
+      }
+
+      const ticket = await api('/tickets', { method: 'POST', body: form });
       queryClient.invalidateQueries({ queryKey: ['tickets'] }); // the list must load again
       navigate(`/tickets/${ticket.id}`); // show the ticket we just created
     } catch (err) {
@@ -157,9 +164,22 @@ export function NewTicketPage({ user, onLogout }: { user: User; onLogout: () => 
                 </p>
               ) : (
                 <p id="ticket-description-hint" className="mt-1.5 text-xs leading-snug text-zinc-500">
-                  Screenshots or error messages can be added as a comment once the ticket exists.
+                  Include any error message you saw.
                 </p>
               )}
+            </div>
+
+            <div>
+              <p className={labelClasses}>
+                Pictures
+                <span className={counterClasses}>optional, JPG, PNG, GIF or WEBP, up to 5 MB each</span>
+              </p>
+              <ImagePicker
+                images={images}
+                onChange={setImages}
+                onTooMany={() => setError(`You can add up to ${MAX_IMAGES} pictures`)}
+                disabled={sending}
+              />
             </div>
           </div>
 

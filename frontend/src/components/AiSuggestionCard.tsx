@@ -29,9 +29,7 @@ export function AiSuggestionCard({ ticket, isSaving, onUpdate }: AiSuggestionCar
       <div className="px-5 py-4">
         {!aiCategory || !aiPriority ? (
           <p className="text-[12.5px] leading-relaxed text-zinc-500">
-            {ticket.needsReview
-              ? 'The AI could not decide. Please choose a priority and category.'
-              : 'No suggestion for this ticket.'}
+            No suggestion for this ticket.
           </p>
         ) : (
           <>

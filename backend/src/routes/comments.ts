@@ -1,5 +1,4 @@
-import { NextFunction, Request, Response, Router } from 'express';
-import multer from 'multer';
+import { Router } from 'express';
 import { requireLogin } from '../middleware/requireLogin';
 import { Comment } from '../models/comment';
 import { TicketActivity } from '../models/ticketActivity';
@@ -7,29 +6,9 @@ import { TicketSummary } from '../models/ticketSummary';
 import { User } from '../models/user';
 import { findTicketForUser } from '../utils/findTicketForUser';
 import { sendCommentAdded } from '../realtime';
-import { canUploadImages, uploadImage } from '../utils/uploadImage';
+import { findImageProblem, readImages, uploadImages } from '../utils/uploadImage';
 
 export const commentsRouter = Router();
-
-// A comment can have up to 5 pictures. multer reads them from the form and keeps them in memory.
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-const MAX_IMAGES = 5;
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB for each picture
-const imageReader = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_SIZE } });
-
-// Reads the pictures. If one is too big, or there are too many, answer with a clear message.
-function readImages(req: Request, res: Response, next: NextFunction) {
-  imageReader.array('images', MAX_IMAGES)(req, res, (error) => {
-    if (error) {
-      let message = 'Could not read the pictures';
-      if (error.code === 'LIMIT_FILE_SIZE') message = 'Each picture must be 5 MB or smaller';
-      if (error.code === 'LIMIT_UNEXPECTED_FILE') message = 'You can add up to 5 pictures';
-      res.status(400).json({ error: message });
-      return;
-    }
-    next();
-  });
-}
 
 // GET /api/tickets/:id/comments  -> comments of a ticket, oldest first
 // Customers never see internal comments.
@@ -83,21 +62,16 @@ commentsRouter.post('/:id/comments', requireLogin, readImages, async (req, res) 
   }
 
   // Check all the pictures before we upload any of them
-  for (const image of images) {
-    if (!IMAGE_TYPES.includes(image.mimetype)) {
-      res.status(400).json({ error: `${image.originalname} is not a JPG, PNG, GIF or WEBP picture` });
-      return;
-    }
-  }
-  if (images.length > 0 && !canUploadImages()) {
-    res.status(503).json({ error: 'Picture upload is not set up on the server' });
+  const problem = findImageProblem(images);
+  if (problem) {
+    res.status(problem.status).json({ error: problem.error });
     return;
   }
 
-  // Send all the pictures to Cloudinary at the same time and keep their web addresses
+  // Send the pictures to Cloudinary and keep their web addresses
   let imageUrls: string[] = [];
   try {
-    imageUrls = await Promise.all(images.map((image) => uploadImage(image.buffer)));
+    imageUrls = await uploadImages(images);
   } catch (error) {
     console.error('Cloudinary upload failed:', error);
     res.status(502).json({ error: 'Could not upload the pictures. Please try again.' });

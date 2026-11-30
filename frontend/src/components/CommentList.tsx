@@ -1,5 +1,6 @@
 import { formatDateTime, initials } from '../utils';
 import { ErrorBox } from './ErrorBox';
+import { ImageGallery } from './ImagePicker';
 
 export type Comment = {
   id: string;
@@ -96,20 +97,7 @@ export function CommentList({ comments, isLoading, error, isStaff }: CommentList
                   </p>
                 )}
 
-                {/* Click a picture to open it full size in a new tab */}
-                {comment.imageUrls.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {comment.imageUrls.map((url, index) => (
-                      <a key={url} href={url} target="_blank" rel="noreferrer">
-                        <img
-                          src={url}
-                          alt={`Picture ${index + 1} from ${comment.author.name}`}
-                          className="size-28 rounded-lg border border-zinc-200 object-cover"
-                        />
-                      </a>
-                    ))}
-                  </div>
-                )}
+                <ImageGallery urls={comment.imageUrls} altText={`Picture from ${comment.author.name}`} />
               </div>
             </div>
           </li>

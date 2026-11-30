@@ -7,6 +7,7 @@ import { Ticket } from '../models/ticket';
 import { TicketActivity } from '../models/ticketActivity';
 import { User } from '../models/user';
 import { findTicketForUser } from '../utils/findTicketForUser';
+import { findImageProblem, readImages, uploadImages } from '../utils/uploadImage';
 import { CATEGORIES, PRIORITIES } from '../utils/ticketOptions';
 import { classifyTicket } from '../ai/classifyTicket';
 import { sendTicketChanged, sendTicketListChanged } from '../realtime';
@@ -30,17 +31,35 @@ const TICKETS_PER_PAGE = 20;
 const AI_FIELDS = ['aiCategory', 'aiPriority', 'aiReason', 'needsReview'];
 
 // POST /api/tickets  -> create a new ticket (any logged-in user)
-ticketsRouter.post('/', requireLogin, async (req, res) => {
+// The form is sent as "multipart/form-data" with: title, description, images (0 to 5 files).
+ticketsRouter.post('/', requireLogin, readImages, async (req, res) => {
   const { title, description } = req.body;
+  const images = (req.files as Express.Multer.File[]) || [];
 
   if (!title || !description) {
     res.status(400).json({ error: 'Title and description are required' });
     return;
   }
 
+  // Check the pictures, then send them to Cloudinary
+  const problem = findImageProblem(images);
+  if (problem) {
+    res.status(problem.status).json({ error: problem.error });
+    return;
+  }
+  let imageUrls: string[] = [];
+  try {
+    imageUrls = await uploadImages(images);
+  } catch (error) {
+    console.error('Cloudinary upload failed:', error);
+    res.status(502).json({ error: 'Could not upload the pictures. Please try again.' });
+    return;
+  }
+
   const ticket = await Ticket.create({
     title,
     description,
+    imageUrls,
     requesterId: res.locals.user.userId, // the logged-in user created it
   });
 

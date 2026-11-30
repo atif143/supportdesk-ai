@@ -54,7 +54,8 @@ async function askForSuggestion(prompt: string, userId: string) {
 }
 
 // Ask the AI for a category and priority, and save its suggestion on the ticket.
-// If the AI could not decide, save no suggestion and mark the ticket for review.
+// If the AI could not decide, suggest "other / medium" and mark the ticket for review.
+// (Only the suggestion. The ticket itself keeps no category and no priority.)
 export async function classifyTicket(ticketId: string) {
   const ticket = await Ticket.findByPk(ticketId);
   if (!ticket) {
@@ -73,8 +74,8 @@ export async function classifyTicket(ticketId: string) {
     });
   } else {
     ticket.set({
-      aiCategory: null,
-      aiPriority: null,
+      aiCategory: 'other',
+      aiPriority: 'medium',
       aiReason: 'The AI could not decide. Please check this ticket.',
       needsReview: true,
     });

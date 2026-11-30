@@ -37,6 +37,11 @@ export const Ticket = sequelize.define(
     assigneeId: {
       type: DataTypes.UUID,
     },
+    imageUrls: {
+      type: DataTypes.ARRAY(DataTypes.STRING), // pictures on Cloudinary (0 to 5)
+      allowNull: false,
+      defaultValue: [],
+    },
     // What the AI suggested when the ticket was created
     aiCategory: {
       type: DataTypes.STRING,
