@@ -5,10 +5,11 @@ import { User } from '../models/user';
 
 export const usersRouter = Router();
 
-// GET /api/users  -> list all users (admins only)
+// GET /api/users  -> list all users, newest first (admins only)
 usersRouter.get('/', requireLogin, requireRole(['admin']), async (req, res) => {
   const users = await User.findAll({
-    attributes: ['id', 'name', 'email', 'role'],
+    attributes: ['id', 'name', 'email', 'role', 'status', 'createdAt'],
+    order: [['createdAt', 'DESC']],
   });
   res.json(users);
 });
