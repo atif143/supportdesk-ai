@@ -12,6 +12,7 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [role, setRole] = useState('customer'); // "customer" or "agent"
   const [error, setError] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -33,7 +34,7 @@ export function RegisterPage() {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, role }),
       });
       const data = await response.json().catch(() => ({}));
 
@@ -42,7 +43,8 @@ export function RegisterPage() {
         return;
       }
 
-      navigate('/login', { state: { registered: true } });
+      // The login page shows a different message for an agent, who must wait for an admin
+      navigate('/login', { state: { registered: role } });
     } catch {
       setError('We could not reach the server. Check your connection and try again.');
     } finally {
@@ -80,6 +82,27 @@ export function RegisterPage() {
           autoComplete="email"
           disabled={submitting}
         />
+
+        <div>
+          <label htmlFor="register-role" className="mb-2 block text-[13px] font-medium text-zinc-700">
+            I am a
+          </label>
+          <select
+            id="register-role"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+            disabled={submitting}
+            className="h-11 w-full rounded-lg border border-zinc-300 bg-stone-50 px-3 text-sm text-zinc-900 outline-none hover:border-zinc-400 focus:border-zinc-900 focus:bg-white focus:ring-2 focus:ring-zinc-900/10 disabled:opacity-70"
+          >
+            <option value="customer">Customer (I need help)</option>
+            <option value="agent">Support agent (needs admin approval)</option>
+          </select>
+          {role === 'agent' && (
+            <p className="mt-1.5 text-xs leading-snug text-zinc-500">
+              An admin must approve agent accounts before you can sign in.
+            </p>
+          )}
+        </div>
 
         <TextField
           id="register-password"

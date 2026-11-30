@@ -16,8 +16,8 @@ export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  // The registration page sends us here with state.registered after a successful sign-up.
-  const justRegistered = Boolean((location.state as { registered?: boolean } | null)?.registered);
+  // The registration page sends us here with state.registered = "customer" or "agent".
+  const registeredAs = (location.state as { registered?: string } | null)?.registered;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault(); // stop the page from reloading
@@ -54,8 +54,13 @@ export function LoginPage({ onLogin }: { onLogin: (user: User) => void }) {
       <form className="mt-6 grid gap-4" onSubmit={handleSubmit}>
         {error && <AuthAlert>{error}</AuthAlert>}
 
-        {justRegistered && !error && (
+        {registeredAs === 'customer' && !error && (
           <AuthAlert tone="success">Your account is ready. Sign in to continue.</AuthAlert>
+        )}
+        {registeredAs === 'agent' && !error && (
+          <AuthAlert tone="success">
+            Your agent request was sent. You can sign in after an admin approves it.
+          </AuthAlert>
         )}
 
         <TextField

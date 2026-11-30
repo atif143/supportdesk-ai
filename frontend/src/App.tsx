@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { api, setLoginToken } from './api';
 import { socket } from './socket';
+import { AccountRequestsPage } from './pages/AccountRequestsPage';
 import { ArticlePage } from './pages/ArticlePage';
 import { ArticlesPage } from './pages/ArticlesPage';
 import { LoginPage } from './pages/LoginPage';
@@ -87,6 +88,13 @@ export function App() {
         element={user ? <TicketDetailPage user={user} onLogout={logout} /> : <Navigate to="/login" />}
       />
       {/* The knowledge base list is for admins. One article can be read by agents and admins. */}
+      {/* Admins approve or reject people who signed up as an agent */}
+      <Route
+        path="/requests"
+        element={
+          user?.role === 'admin' ? <AccountRequestsPage user={user} onLogout={logout} /> : <Navigate to="/" />
+        }
+      />
       <Route
         path="/articles"
         element={

@@ -189,7 +189,7 @@ ticketsRouter.patch('/:id', requireLogin, requireRole(['agent', 'admin']), async
 
   if (assigneeId) {
     const assignee = await User.findByPk(assigneeId);
-    if (!assignee || assignee.get('role') === 'customer') {
+    if (!assignee || assignee.get('role') === 'customer' || assignee.get('status') !== 'active') {
       res.status(400).json({ error: 'A ticket can only be assigned to an agent or admin' });
       return;
     }

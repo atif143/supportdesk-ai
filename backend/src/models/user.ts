@@ -26,6 +26,12 @@ export const User = sequelize.define(
       type: DataTypes.ENUM('customer', 'agent', 'admin'),
       defaultValue: 'customer',
     },
+    // active = can log in, pending = an agent waiting for an admin, rejected = an admin said no
+    status: {
+      type: DataTypes.ENUM('active', 'pending', 'rejected'),
+      allowNull: false,
+      defaultValue: 'active',
+    },
   },
   {
     tableName: 'users',

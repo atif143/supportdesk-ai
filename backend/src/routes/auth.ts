@@ -7,9 +7,14 @@ import { hashToken, makeLoginToken, makeRefreshToken } from '../utils/tokens';
 
 export const authRouter = Router();
 
-// POST /api/auth/register  -> create a new customer account
+// People can sign up as a customer or as an agent (never as an admin)
+const SIGN_UP_ROLES = ['customer', 'agent'];
+
+// POST /api/auth/register  -> create a new account
+// A customer can log in at once. An agent must wait until an admin approves the account.
 authRouter.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
+  const role = req.body.role || 'customer';
 
   if (!name || !email || !password) {
     res.status(400).json({ error: 'Name, email and password are required' });
@@ -23,6 +28,10 @@ authRouter.post('/register', async (req, res) => {
     res.status(400).json({ error: 'Password must be at least 8 characters' });
     return;
   }
+  if (!SIGN_UP_ROLES.includes(role)) {
+    res.status(400).json({ error: 'You can sign up as a customer or an agent' });
+    return;
+  }
 
   const existingUser = await User.findOne({ where: { email } });
   if (existingUser) {
@@ -31,9 +40,10 @@ authRouter.post('/register', async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = (await User.create({ name, email, passwordHash })).toJSON();
+  const status = role === 'agent' ? 'pending' : 'active';
+  const user = (await User.create({ name, email, passwordHash, role, status })).toJSON();
 
-  res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role });
+  res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role, status: user.status });
 });
 
 // POST /api/auth/login  -> check email + password, give back tokens
@@ -54,6 +64,16 @@ authRouter.post('/login', async (req, res) => {
   const passwordIsCorrect = await bcrypt.compare(password, user.passwordHash);
   if (!passwordIsCorrect) {
     res.status(401).json({ error: 'Email or password is wrong' });
+    return;
+  }
+
+  // An agent account must be approved by an admin first
+  if (user.status === 'pending') {
+    res.status(403).json({ error: 'Your agent account is waiting for an admin to approve it' });
+    return;
+  }
+  if (user.status === 'rejected') {
+    res.status(403).json({ error: 'Your agent account request was not approved' });
     return;
   }
 
@@ -89,7 +109,7 @@ authRouter.post('/refresh', async (req, res) => {
   await savedToken.destroy();
 
   const user = (await User.findByPk(tokenData.userId))?.toJSON();
-  if (!user) {
+  if (!user || user.status !== 'active') {
     res.status(401).json({ error: 'Please log in again' });
     return;
   }
