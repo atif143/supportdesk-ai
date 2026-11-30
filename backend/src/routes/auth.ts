@@ -76,6 +76,10 @@ authRouter.post('/login', async (req, res) => {
     res.status(403).json({ error: 'Your agent account request was not approved' });
     return;
   }
+  if (user.status === 'blocked') {
+    res.status(403).json({ error: 'Your account is blocked. Please contact an admin.' });
+    return;
+  }
 
   await makeRefreshToken(res, user.id);
 

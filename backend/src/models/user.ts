@@ -26,9 +26,10 @@ export const User = sequelize.define(
       type: DataTypes.ENUM('customer', 'agent', 'admin'),
       defaultValue: 'customer',
     },
-    // active = can log in, pending = an agent waiting for an admin, rejected = an admin said no
+    // active = can log in, pending = an agent waiting for an admin,
+    // rejected = an admin said no, blocked = an admin stopped the account for a while
     status: {
-      type: DataTypes.ENUM('active', 'pending', 'rejected'),
+      type: DataTypes.ENUM('active', 'pending', 'rejected', 'blocked'),
       allowNull: false,
       defaultValue: 'active',
     },

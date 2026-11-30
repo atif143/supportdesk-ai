@@ -25,7 +25,14 @@ const STATUS_LABELS: Record<string, { label: string; style: string }> = {
   active: { label: 'Active', style: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
   pending: { label: 'Waiting for approval', style: 'border-amber-200 bg-amber-50 text-amber-800' },
   rejected: { label: 'Rejected', style: 'border-zinc-200 bg-zinc-100 text-zinc-600' },
+  blocked: { label: 'Blocked', style: 'border-red-200 bg-red-50 text-red-700' },
 };
+
+// The small buttons in the list of all users
+const smallButtonClasses =
+  'h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-[12px] font-medium text-zinc-700 hover:bg-stone-50 disabled:opacity-60';
+const smallDangerButtonClasses =
+  'h-8 rounded-md border border-red-200 bg-white px-2.5 text-[12px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-60';
 
 // One number box at the top of the page, for example "Customers 12"
 function CountBox({ label, count }: { label: string; count: number }) {
@@ -56,6 +63,24 @@ export function UsersPage({ user, onLogout }: { user: User; onLogout: () => void
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
 
+  // Delete an account for good (the server refuses if the user has tickets or comments)
+  const removeUser = useMutation({
+    mutationFn: (id: string) => api(`/users/${id}`, { method: 'DELETE' }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  });
+
+  function handleBlock(person: UserRow) {
+    if (window.confirm(`Block ${person.name}? They will be signed out and cannot log in until you unblock them.`)) {
+      decide.mutate({ id: person.id, status: 'blocked' });
+    }
+  }
+
+  function handleDelete(person: UserRow) {
+    if (window.confirm(`Delete the account of ${person.name}? This cannot be undone.`)) {
+      removeUser.mutate(person.id);
+    }
+  }
+
   function handleReject(request: UserRow) {
     if (window.confirm(`Reject the agent request from ${request.name}? They will not be able to sign in.`)) {
       decide.mutate({ id: request.id, status: 'rejected' });
@@ -67,6 +92,7 @@ export function UsersPage({ user, onLogout }: { user: User; onLogout: () => void
   const agents = users.filter((person) => person.role === 'agent' && person.status === 'active').length;
   const admins = users.filter((person) => person.role === 'admin').length;
   const requests = users.filter((person) => person.status === 'pending');
+  const blocked = users.filter((person) => person.status === 'blocked').length;
 
   // The list at the bottom, maybe only one role
   let shownUsers = users;
@@ -87,15 +113,17 @@ export function UsersPage({ user, onLogout }: { user: User; onLogout: () => void
           <ErrorBox title="Could not load users" message={usersQuery.error.message} className="mt-6" />
         )}
         {decide.error && <ErrorBox message={decide.error.message} className="mt-6" />}
+        {removeUser.error && <ErrorBox message={removeUser.error.message} className="mt-6" />}
 
         {usersQuery.data && (
           <>
             {/* 1. How many of each */}
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
               <CountBox label="Customers" count={customers} />
               <CountBox label="Agents" count={agents} />
               <CountBox label="Admins" count={admins} />
               <CountBox label="Waiting for approval" count={requests.length} />
+              <CountBox label="Blocked" count={blocked} />
             </div>
 
             {/* 2. Agent sign-ups waiting for approval */}
@@ -168,11 +196,42 @@ export function UsersPage({ user, onLogout }: { user: User; onLogout: () => void
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 text-[12px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[12px]">
                       <span className="font-medium text-zinc-700">{ROLE_LABELS[person.role]}</span>
                       <span className={`rounded-full border px-2 py-0.5 font-medium ${STATUS_LABELS[person.status].style}`}>
                         {STATUS_LABELS[person.status].label}
                       </span>
+
+                      {person.role !== 'admin' && person.status === 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => handleBlock(person)}
+                          disabled={decide.isPending}
+                          className={smallButtonClasses}
+                        >
+                          Block
+                        </button>
+                      )}
+                      {person.status === 'blocked' && (
+                        <button
+                          type="button"
+                          onClick={() => decide.mutate({ id: person.id, status: 'active' })}
+                          disabled={decide.isPending}
+                          className={smallButtonClasses}
+                        >
+                          Unblock
+                        </button>
+                      )}
+                      {person.role !== 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(person)}
+                          disabled={removeUser.isPending}
+                          className={smallDangerButtonClasses}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
