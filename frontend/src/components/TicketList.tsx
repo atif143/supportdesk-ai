@@ -1,14 +1,14 @@
 import { Link } from 'react-router-dom';
 import { formatDate } from '../utils';
 import { RiArrowRightSLine } from '@remixicon/react';
-import { CATEGORY_LABELS, PriorityBadge, ReviewBadge, shortId, StatusBadge } from './TicketBadges';
+import { categoryLabel, PriorityBadge, ReviewBadge, shortId, StatusBadge } from './TicketBadges';
 
 export type TicketRow = {
   id: string;
   title: string;
   status: string;
-  priority: string;
-  category: string;
+  priority: string | null; // empty until an agent sets it
+  category: string | null;
   createdAt: string;
   needsReview?: boolean;
 };
@@ -35,7 +35,7 @@ export function TicketList({ tickets }: { tickets: TicketRow[] }) {
             </div>
 
             <div className="mt-2 flex items-center justify-between gap-3 text-[11.5px] text-zinc-500">
-              <span>{CATEGORY_LABELS[ticket.category] ?? ticket.category}</span>
+              <span>{categoryLabel(ticket.category)}</span>
               <span>{formatDate(ticket.createdAt)}</span>
             </div>
           </li>
@@ -91,7 +91,7 @@ export function TicketList({ tickets }: { tickets: TicketRow[] }) {
                   <PriorityBadge priority={ticket.priority} />
                 </td>
                 <td className="hidden whitespace-nowrap px-4 py-3.5 text-[13px] text-zinc-600 lg:table-cell">
-                  {CATEGORY_LABELS[ticket.category] ?? ticket.category}
+                  {categoryLabel(ticket.category)}
                 </td>
                 <td className="hidden whitespace-nowrap px-4 py-3.5 text-[13px] text-zinc-500 md:table-cell">
                   {formatDate(ticket.createdAt)}

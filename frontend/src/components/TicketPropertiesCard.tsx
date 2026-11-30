@@ -115,10 +115,13 @@ export function TicketPropertiesCard({
           <SelectField
             id="ticket-priority"
             label="Priority"
-            value={ticket.priority}
+            value={ticket.priority || ''}
             disabled={isSaving}
             onChange={(value) => onUpdate({ priority: value })}
           >
+            <option value="" disabled>
+              Not set
+            </option>
             {PRIORITY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -129,10 +132,13 @@ export function TicketPropertiesCard({
           <SelectField
             id="ticket-category"
             label="Category"
-            value={ticket.category}
+            value={ticket.category || ''}
             disabled={isSaving}
             onChange={(value) => onUpdate({ category: value })}
           >
+            <option value="" disabled>
+              Not set
+            </option>
             {CATEGORY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

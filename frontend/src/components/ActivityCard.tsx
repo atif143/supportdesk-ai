@@ -23,7 +23,7 @@ const OPTIONS: Record<string, { value: string; label: string }[]> = {
 
 function label(field: string, value: string | null) {
   const option = OPTIONS[field]?.find((item) => item.value === value);
-  return option ? option.label : value || '';
+  return option ? option.label : value || 'Not set';
 }
 
 // "2 pictures" -> " with 2 pictures", "0" -> ""

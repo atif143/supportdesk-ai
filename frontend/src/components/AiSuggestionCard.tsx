@@ -1,7 +1,7 @@
 import { Ticket } from '../pages/TicketDetailPage';
 import { cardClasses, cardHeaderClasses, secondaryButtonClasses } from '../utils';
 import { RiCheckLine } from '@remixicon/react';
-import { CATEGORY_LABELS, PriorityBadge } from './TicketBadges';
+import { categoryLabel, PriorityBadge } from './TicketBadges';
 
 type AiSuggestionCardProps = {
   ticket: Ticket;
@@ -29,7 +29,9 @@ export function AiSuggestionCard({ ticket, isSaving, onUpdate }: AiSuggestionCar
       <div className="px-5 py-4">
         {!aiCategory || !aiPriority ? (
           <p className="text-[12.5px] leading-relaxed text-zinc-500">
-            No suggestion for this ticket.
+            {ticket.needsReview
+              ? 'The AI could not decide. Please choose a priority and category.'
+              : 'No suggestion for this ticket.'}
           </p>
         ) : (
           <>
@@ -45,7 +47,7 @@ export function AiSuggestionCard({ ticket, isSaving, onUpdate }: AiSuggestionCar
                   Category
                 </dt>
                 <dd className="mt-1 text-[13px] text-zinc-800">
-                  {CATEGORY_LABELS[aiCategory] ?? aiCategory}
+                  {categoryLabel(aiCategory)}
                 </dd>
               </div>
               <div>

@@ -21,13 +21,14 @@ export const Ticket = sequelize.define(
       type: DataTypes.ENUM('open', 'in_progress', 'waiting_on_customer', 'resolved', 'closed'),
       defaultValue: 'open',
     },
+    // No default: a new ticket has no priority and no category until an agent sets them
     priority: {
       type: DataTypes.ENUM('low', 'medium', 'high', 'urgent'),
-      defaultValue: 'medium',
+      allowNull: true,
     },
     category: {
       type: DataTypes.ENUM('billing', 'bug', 'feature_request', 'account', 'other'),
-      defaultValue: 'other',
+      allowNull: true,
     },
     requesterId: {
       type: DataTypes.UUID,

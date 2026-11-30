@@ -1,6 +1,6 @@
 import { Ticket } from '../pages/TicketDetailPage';
 import { cardClasses, cardHeaderClasses, formatDateTime } from '../utils';
-import { CATEGORY_LABELS, PriorityBadge, StatusBadge } from './TicketBadges';
+import { categoryLabel, PriorityBadge, StatusBadge } from './TicketBadges';
 
 // The read-only facts about a ticket. Customers see this instead of the drop-downs.
 export function TicketDetailsCard({ ticket }: { ticket: Ticket }) {
@@ -27,7 +27,7 @@ export function TicketDetailsCard({ ticket }: { ticket: Ticket }) {
         <div className="flex items-center justify-between gap-3 py-2.5">
           <dt className="text-[12.5px] text-zinc-500">Category</dt>
           <dd className="text-[12.5px] font-medium text-zinc-700">
-            {CATEGORY_LABELS[ticket.category] ?? ticket.category}
+            {categoryLabel(ticket.category)}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3 py-2.5">

@@ -23,7 +23,7 @@ import {
   RiTimeLine,
 } from '@remixicon/react';
 import {
-  CATEGORY_LABELS,
+  categoryLabel,
   PriorityBadge,
   ReviewBadge,
   shortId,
@@ -39,8 +39,8 @@ export type Ticket = {
   title: string;
   description: string;
   status: string;
-  priority: string;
-  category: string;
+  priority: string | null; // empty until an agent sets it
+  category: string | null;
   createdAt: string;
   updatedAt: string;
   assigneeId: string | null;
@@ -287,7 +287,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
               Opened <time dateTime={ticket.createdAt}>{formatDateTime(ticket.createdAt)}</time>
             </span>
             <span aria-hidden="true">·</span>
-            <span>{CATEGORY_LABELS[ticket.category] ?? ticket.category}</span>
+            <span>{categoryLabel(ticket.category)}</span>
           </p>
         </header>
 

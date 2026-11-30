@@ -43,6 +43,12 @@ export const CATEGORY_LABELS: Record<string, string> = {
   other: 'Other',
 };
 
+// "billing" -> "Billing". An empty category shows "No category".
+export function categoryLabel(category: string | null | undefined) {
+  if (!category) return 'No category';
+  return CATEGORY_LABELS[category] ?? category;
+}
+
 // The choices for the drop-down lists (value = what the server uses, label = what people see)
 export const STATUS_OPTIONS = [
   { value: 'open', label: 'Open' },
@@ -89,9 +95,9 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export function PriorityBadge({ priority }: { priority: string }) {
-  const meta = PRIORITY_META[priority] ?? {
-    label: priority,
+export function PriorityBadge({ priority }: { priority: string | null | undefined }) {
+  const meta = PRIORITY_META[priority || ''] ?? {
+    label: priority || 'No priority',
     text: 'text-zinc-600',
     dot: 'bg-zinc-300',
   };
