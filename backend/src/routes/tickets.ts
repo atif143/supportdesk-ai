@@ -3,6 +3,7 @@ import { Op } from 'sequelize';
 import { requireLogin } from '../middleware/requireLogin';
 import { requireRole } from '../middleware/requireRole';
 import { Ticket } from '../models/ticket';
+import { TicketActivity } from '../models/ticketActivity';
 import { User } from '../models/user';
 import { findTicketForUser } from '../utils/findTicketForUser';
 import { CATEGORIES, PRIORITIES } from '../utils/ticketOptions';
@@ -40,6 +41,13 @@ ticketsRouter.post('/', requireLogin, async (req, res) => {
     title,
     description,
     requesterId: res.locals.user.userId, // the logged-in user created it
+  });
+
+  // Activity log: the first row
+  await TicketActivity.create({
+    ticketId: ticket.get('id'),
+    userId: res.locals.user.userId,
+    action: 'created',
   });
 
   res.status(201).json(ticket);
@@ -141,6 +149,15 @@ ticketsRouter.get('/:id', requireLogin, async (req, res) => {
   res.json(data);
 });
 
+// The name of a user for the activity log (empty = nobody)
+async function userName(id: string | null) {
+  if (!id) {
+    return '';
+  }
+  const user = await User.findByPk(id, { attributes: ['name'] });
+  return (user?.get('name') as string) || '';
+}
+
 // PATCH /api/tickets/:id  -> change status, priority, category or assignee (agents and admins)
 ticketsRouter.patch('/:id', requireLogin, requireRole(['agent', 'admin']), async (req, res) => {
   const ticket = await Ticket.findByPk(req.params.id as string);
@@ -151,6 +168,9 @@ ticketsRouter.patch('/:id', requireLogin, requireRole(['agent', 'admin']), async
   }
 
   const { status, priority, category, assigneeId } = req.body;
+
+  // Remember the old values, so the activity log can say "from ... to ..."
+  const before = ticket.toJSON();
 
   if (status) {
     const currentStatus = ticket.get('status') as string;
@@ -197,6 +217,37 @@ ticketsRouter.patch('/:id', requireLogin, requireRole(['agent', 'admin']), async
   }
 
   await ticket.save();
+
+  // Activity log: one row for every field that really changed
+  const ticketId = ticket.get('id');
+  const userId = res.locals.user.userId;
+  const rows: Record<string, unknown>[] = [];
+
+  for (const field of ['status', 'priority', 'category']) {
+    if (ticket.get(field) !== before[field]) {
+      rows.push({
+        ticketId,
+        userId,
+        action: 'changed',
+        field,
+        oldValue: before[field],
+        newValue: ticket.get(field),
+      });
+    }
+  }
+
+  if (ticket.get('assigneeId') !== before.assigneeId) {
+    rows.push({
+      ticketId,
+      userId,
+      action: 'assigned',
+      oldValue: await userName(before.assigneeId),
+      newValue: await userName(ticket.get('assigneeId') as string | null),
+    });
+  }
+
+  await TicketActivity.bulkCreate(rows);
+
   res.json(ticket);
 
   // Tell everyone who has this ticket open, and everyone who shows it in a list (real-time update)

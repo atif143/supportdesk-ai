@@ -2,6 +2,7 @@ import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
 import { requireLogin } from '../middleware/requireLogin';
 import { Comment } from '../models/comment';
+import { TicketActivity } from '../models/ticketActivity';
 import { TicketSummary } from '../models/ticketSummary';
 import { User } from '../models/user';
 import { findTicketForUser } from '../utils/findTicketForUser';
@@ -109,6 +110,15 @@ commentsRouter.post('/:id/comments', requireLogin, readImages, async (req, res) 
     body,
     visibility: finalVisibility,
     imageUrls,
+  });
+
+  // Activity log. Internal notes are only shown to staff.
+  await TicketActivity.create({
+    ticketId: ticket.get('id'),
+    userId,
+    action: finalVisibility === 'internal' ? 'internal_note' : 'commented',
+    newValue: String(imageUrls.length), // how many pictures
+    staffOnly: finalVisibility === 'internal',
   });
 
   // A new public comment makes the saved AI summary old, so delete it.

@@ -1,4 +1,5 @@
 import { Ticket } from '../models/ticket';
+import { TicketActivity } from '../models/ticketActivity';
 import { CATEGORIES, PRIORITIES } from '../utils/ticketOptions';
 import { askAi } from './askAi';
 import { readJson } from './readJson';
@@ -79,6 +80,14 @@ export async function classifyTicket(ticketId: string) {
     });
   }
   await ticket.save();
+
+  // Activity log (staff only, like the AI suggestion). No user: the AI did it.
+  await TicketActivity.create({
+    ticketId,
+    action: answer ? 'ai_sorted' : 'ai_unsure',
+    newValue: answer ? `${answer.category},${answer.priority}` : null,
+    staffOnly: true,
+  });
 
   // The AI suggestion is only for staff
   sendTicketChangedForStaff(ticketId);

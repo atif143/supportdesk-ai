@@ -39,11 +39,14 @@ export function useTicketUpdates(ticketId: string | undefined) {
     function follow() {
       socket.emit('ticket:join', ticketId);
     }
+    // Every change also adds a row to the activity log, so load that again too
     function reloadTicket() {
       queryClient.invalidateQueries({ queryKey: ['ticket', ticketId] });
+      queryClient.invalidateQueries({ queryKey: ['activity', ticketId] });
     }
     function reloadComments() {
       queryClient.invalidateQueries({ queryKey: ['comments', ticketId] });
+      queryClient.invalidateQueries({ queryKey: ['activity', ticketId] });
     }
 
     follow();

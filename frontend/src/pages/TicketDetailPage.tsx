@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
 import { User } from '../App';
+import { ActivityCard } from '../components/ActivityCard';
 import { AiSuggestionCard } from '../components/AiSuggestionCard';
 import { AiSummaryCard } from '../components/AiSummaryCard';
 import { AppLayout } from '../components/AppLayout';
@@ -360,6 +361,9 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
                 </div>
               </form>
             </section>
+
+            {/* Everything that happened on this ticket */}
+            <ActivityCard ticketId={ticket.id} />
           </div>
 
           {/* The sidebar: facts about the ticket, plus AI help for the team */}

@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import { env } from './config';
 import { sequelize } from './db';
 import { startRealtime } from './realtime';
+import { activityRouter } from './routes/activity';
 import { articlesRouter } from './routes/articles';
 import { authRouter } from './routes/auth';
 import { commentsRouter } from './routes/comments';
@@ -40,6 +41,7 @@ app.use('/api/users', usersRouter);
 app.use('/api/tickets', ticketsRouter);
 app.use('/api/tickets', commentsRouter);
 app.use('/api/tickets', summaryRouter);
+app.use('/api/tickets', activityRouter);
 
 // Help article routes (the knowledge base)
 app.use('/api/articles', articlesRouter);
