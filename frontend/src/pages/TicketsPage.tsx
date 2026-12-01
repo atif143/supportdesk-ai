@@ -6,6 +6,7 @@ import { User } from '../App';
 import { AppLayout } from '../components/AppLayout';
 import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiErrorWarningLine, RiSearchLine, RiTicket2Line } from '@remixicon/react';
 import { Pagination } from '../components/Pagination';
+import { StatsPanel } from '../components/StatsPanel';
 import { CATEGORY_OPTIONS, PRIORITY_OPTIONS, STATUS_OPTIONS } from '../components/TicketBadges';
 import { TicketList, TicketRow } from '../components/TicketList';
 import { useTicketListUpdates } from '../socket';
@@ -147,6 +148,9 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
           New ticket
         </Link>
       </div>
+
+      {/* The numbers: how many tickets per status, priority and category */}
+      <StatsPanel isStaff={user.role !== 'customer'} />
 
       <section aria-busy={isLoading} className={`mt-6 ${cardClasses}`}>
         <div className="flex flex-col gap-2.5 border-b border-zinc-200 p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:p-5">

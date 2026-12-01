@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Op } from 'sequelize';
+import { col, fn, Op } from 'sequelize';
 import { TicketSummary } from '../models/ticketSummary';
 import { requireLogin } from '../middleware/requireLogin';
 import { requireRole } from '../middleware/requireRole';
@@ -163,6 +163,53 @@ ticketsRouter.get('/', requireLogin, async (req, res) => {
   });
 
   res.json({ tickets: rows, total: count, page, limit: TICKETS_PER_PAGE });
+});
+
+// Counts tickets per value of one field, for example per status:
+// { open: 12, in_progress: 5, ... }. An empty value (no priority yet) is counted as "none".
+async function countBy(field: string, where: Record<string, unknown>) {
+  const rows = (await Ticket.findAll({
+    where,
+    attributes: [field, [fn('COUNT', col('id')), 'count']],
+    group: [field],
+    raw: true,
+  })) as unknown as Record<string, string | null>[];
+
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[row[field] || 'none'] = Number(row.count);
+  }
+  return counts;
+}
+
+// GET /api/tickets/stats  -> the numbers for the home page
+// Customers get the numbers of their own tickets. Archived tickets are not counted.
+// (This route must come before "/:id", or Express would read "stats" as a ticket id.)
+ticketsRouter.get('/stats', requireLogin, async (req, res) => {
+  const { userId, role } = res.locals.user;
+  const isStaff = role !== 'customer';
+
+  const where: Record<string, unknown> = {};
+  if (!isStaff) {
+    where.requesterId = userId;
+  }
+
+  const stats: Record<string, unknown> = {
+    total: await Ticket.count({ where }),
+    byStatus: await countBy('status', where),
+    byPriority: await countBy('priority', where),
+    byCategory: await countBy('category', where),
+  };
+
+  // Only for agents and admins
+  if (isStaff) {
+    stats.unassigned = await Ticket.count({ where: { assigneeId: null } });
+    stats.needsReview = await Ticket.count({ where: { needsReview: true } });
+    stats.assignedToMe = await Ticket.count({ where: { assigneeId: userId } });
+    stats.archived = await Ticket.count({ where: { archivedAt: { [Op.ne]: null } }, paranoid: false });
+  }
+
+  res.json(stats);
 });
 
 // GET /api/tickets/:id  -> one ticket
