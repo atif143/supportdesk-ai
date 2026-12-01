@@ -73,11 +73,6 @@ export const CATEGORY_OPTIONS = [
   { value: 'other', label: 'Other' },
 ];
 
-// The first 8 letters of the id, for example #3F2A9C1B
-export function shortId(id: string) {
-  return id.slice(0, 8).toUpperCase();
-}
-
 export function StatusBadge({ status }: { status: string }) {
   const meta = STATUS_META[status] ?? {
     label: status,

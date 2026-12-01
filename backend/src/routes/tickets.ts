@@ -84,7 +84,7 @@ ticketsRouter.post('/', requireLogin, readImages, async (req, res) => {
 
 // Build the "where" part of the ticket list from the query. Unknown values are ignored.
 function makeListFilter(query: Record<string, string>, userId: string, role: string) {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string | symbol, unknown> = {}; // symbol: for Op.or
 
   if (role === 'customer') {
     filter.requesterId = userId;
@@ -102,7 +102,18 @@ function makeListFilter(query: Record<string, string>, userId: string, role: str
     filter.assigneeId = query.assigneeId;
   }
   if (query.search) {
-    filter.title = { [Op.iLike]: `%${query.search}%` }; // title contains the text (any case)
+    const search = query.search.trim();
+    const titleMatches = { [Op.iLike]: `%${search}%` }; // title contains the text (any case)
+
+    if (/^#\d+$/.test(search)) {
+      // "#1042" -> only the ticket with number 1042
+      filter.number = Number(search.slice(1));
+    } else if (/^\d+$/.test(search)) {
+      // "1042" -> the ticket number 1042, or a title with 1042 in it
+      filter[Op.or] = [{ title: titleMatches }, { number: Number(search) }];
+    } else {
+      filter.title = titleMatches;
+    }
   }
   return filter;
 }

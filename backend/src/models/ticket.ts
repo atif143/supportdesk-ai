@@ -9,6 +9,12 @@ export const Ticket = sequelize.define(
       primaryKey: true,
       defaultValue: DataTypes.UUIDV4,
     },
+    // The number people see: #1001, #1002 ... The database fills it in by itself
+    // (a sequence), so we never set it in the code.
+    number: {
+      type: DataTypes.INTEGER,
+      unique: true,
+    },
     title: {
       type: DataTypes.STRING,
       allowNull: false,

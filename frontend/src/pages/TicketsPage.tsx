@@ -157,7 +157,7 @@ export function TicketsPage({ user, onLogout }: { user: User; onLogout: () => vo
               aria-label="Search tickets"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
-              placeholder="Search tickets..."
+              placeholder="Search by title or #number..."
               className={searchInputClasses}
             />
             {searchText && (

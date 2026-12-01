@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { formatDate } from '../utils';
 import { RiArrowRightSLine } from '@remixicon/react';
-import { categoryLabel, PriorityBadge, ReviewBadge, shortId, StatusBadge } from './TicketBadges';
+import { categoryLabel, PriorityBadge, ReviewBadge, StatusBadge } from './TicketBadges';
 
 export type TicketRow = {
   id: string;
+  number: number; // the ticket number people see, for example 1042
   title: string;
   status: string;
   priority: string | null; // empty until an agent sets it
@@ -80,7 +81,7 @@ export function TicketList({ tickets }: { tickets: TicketRow[] }) {
                     <span className="block max-w-[380px] truncate">{ticket.title}</span>
                   </Link>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-zinc-500">#{shortId(ticket.id)}</span>
+                    <span className="font-mono text-[11px] text-zinc-500">#{ticket.number}</span>
                     {ticket.needsReview && <ReviewBadge />}
                   </div>
                 </td>

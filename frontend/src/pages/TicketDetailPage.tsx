@@ -25,7 +25,6 @@ import {
   categoryLabel,
   PriorityBadge,
   ReviewBadge,
-  shortId,
   StatusBadge,
 } from '../components/TicketBadges';
 import { TicketDetailsCard } from '../components/TicketDetailsCard';
@@ -35,6 +34,7 @@ import { cardClasses, cardHeaderClasses, formatDateTime, secondaryButtonClasses 
 
 export type Ticket = {
   id: string;
+  number: number; // the ticket number people see, for example 1042
   title: string;
   description: string;
   status: string;
@@ -223,7 +223,7 @@ export function TicketDetailPage({ user, onLogout }: { user: User; onLogout: () 
 
         <header className="mt-4">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-            <span className="font-mono text-[11.5px] text-zinc-500">#{shortId(ticket.id)}</span>
+            <span className="font-mono text-[11.5px] text-zinc-500">#{ticket.number}</span>
             <span aria-hidden="true" className="h-3 w-px bg-zinc-300" />
             <StatusBadge status={ticket.status} />
             <PriorityBadge priority={ticket.priority} />
